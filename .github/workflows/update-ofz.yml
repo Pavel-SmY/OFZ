@@ -17,9 +17,27 @@ jobs:
 
       - name: Fetch OFZ data from MOEX
         run: |
-          curl -s "https://iss.moex.com/iss/engines/stock/markets/bonds/boards/TQOB/securities.json?iss.meta=off" > ofz-data.json
+          set -euo pipefail
+          tmp="$(mktemp .ofz-data.XXXXXX)"
+          trap 'rm -f -- "$tmp"' EXIT
+          # Official Gosuslugi NCA bundle, scoped to this request only.
+          curl --fail --silent --show-error \
+            --cacert .github/certs/moex-iss.pem \
+            --connect-timeout 15 --max-time 45 --retry 3 --retry-max-time 120 \
+            --output "$tmp" \
+            'https://iss.moex.com/iss/engines/stock/markets/bonds/boards/TQOB/securities.json?iss.meta=off'
+          if ! jq -e '
+            (.securities.columns | type == "array" and index("SECID") != null)
+            and (.securities.data | type == "array" and length > 0)
+            and (.marketdata.data | type == "array")
+          ' "$tmp" >/dev/null; then
+            echo "::error::MOEX returned invalid or empty OFZ data; existing snapshot is unchanged"
+            exit 1
+          fi
+          mv -- "$tmp" ofz-data.json
 
       - name: Commit and push updated data
+        if: github.ref == 'refs/heads/main'
         run: |
           if git diff --quiet ofz-data.json; then
             echo "No changes in ofz-data.json"
