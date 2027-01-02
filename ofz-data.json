@@ -138,7 +138,7 @@
 "dataversion": {
 	"columns": ["data_version", "seqnum", "trade_date", "trade_session_date"], 
 	"data": [
-		[9059, 20261231000000, "2026-12-30", "2026-12-30"]
+		[9059, 20270102000501, "2026-12-30", "2026-12-30"]
 	]
 },
 "marketdata_yields": {
